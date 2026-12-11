@@ -192,6 +192,10 @@
     return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
   }
 
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   // Wilder's smoothed RSI, calculated from daily closing prices.
   function calculateRSI(prices, period = 14) {
     if (prices.length < period + 1) return null;
@@ -230,7 +234,6 @@
   }
 
   function makeSignal(rsi, crossover) {
-    // Explicit priority: oversold BUY / overbought SELL, then crossover.
     if (rsi !== null && rsi < 35) {
       return { type: "BUY", reason: `RSI ${rsi.toFixed(1)} is below 35 (oversold threshold).` };
     }
@@ -247,8 +250,10 @@
   }
 
   async function apiGet(path, apiKey) {
-    const response = await fetch(`${API_BASE}${path}`, {
-      headers: { "accept": "application/json", "x-cg-demo-api-key": apiKey }
+    const separator = path.includes("?") ? "&" : "?";
+    const url = `${API_BASE}${path}${separator}x_cg_demo_api_key=${encodeURIComponent(apiKey)}`;
+    const response = await fetch(url, {
+      headers: { "accept": "application/json" }
     });
     if (!response.ok) {
       let detail = "";
@@ -270,7 +275,6 @@
       throw new Error(`Not enough daily price history returned for ${coin.symbol}.`);
     }
 
-    // Normalize to one close per UTC day in case the endpoint returns duplicate points.
     const byDay = new Map();
     for (const [timestamp, price] of history.prices) {
       byDay.set(new Date(timestamp).toISOString().slice(0, 10), Number(price));
@@ -327,8 +331,7 @@
       `Respond concisely in plain text with exactly two parts:`,
       `1) A 2-sentence objective technical summary of momentum and trend.`,
       `2) A single line starting with "Support / Resistance Watch:" identifying key nearby psychological or technical price zones to watch. Do not give financial advice.`
-    ].join("
-");
+    ].join("\n");
 
     try {
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
@@ -348,8 +351,7 @@
       const text = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (!text) throw new Error("Empty response returned by Gemini.");
 
-      const formatted = escapeHtml(text).replace(/
-+/g, "<br>");
+      const formatted = escapeHtml(text).replace(/\n+/g, "<br>");
       slot.innerHTML = `<div class="ai-note"><strong>AI Summary:</strong> ${formatted}</div>`;
     } catch (err) {
       slot.innerHTML = `<div class="ai-note ai-err">AI Error: ${escapeHtml(err.message || "Request failed")}</div>`;
@@ -470,7 +472,7 @@
     refreshBtn.textContent = "Loading…";
     setStatus("Fetching market data", "#f5c65d");
     message.className = "message";
-    message.textContent = "Fetching current market prices and 30 days of daily history for all five coins…";
+    message.textContent = "Fetching current market prices and 30 days of daily history…";
     tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#91a0b8;padding:38px">Loading market data…</td></tr>`;
 
     try {
@@ -479,14 +481,22 @@
         apiKey
       );
       const marketMap = Object.fromEntries(marketData.map(item => [item.id, item]));
-      const results = await Promise.all(COINS.map(coin => loadCoin(coin, apiKey, marketMap)));
+
+      const results = [];
+      for (let i = 0; i < COINS.length; i++) {
+        const coin = COINS[i];
+        message.textContent = `Fetching 30-day history for ${coin.pair} (${i + 1}/${COINS.length})…`;
+        results.push(await loadCoin(coin, apiKey, marketMap));
+        if (i < COINS.length - 1) await sleep(350);
+      }
+
       render(results);
       const now = new Date();
       updatedAt.textContent = `Last updated: ${now.toLocaleString()}`;
       message.textContent = "Signals calculated from daily USD prices. Moving averages are simple moving averages (SMA); RSI uses Wilder's smoothing.";
       setStatus("Live data loaded", "#25d695");
     } catch (error) {
-      tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ff91a1;padding:30px">Unable to load dashboard data. Check your API key and connection, then try again.</td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ff91a1;padding:30px">Unable to load dashboard data. Check the error message below.</td></tr>`;
       message.textContent = error.message || "An unexpected error occurred.";
       message.className = "message error";
       setStatus("Data unavailable", "#ff647c");
