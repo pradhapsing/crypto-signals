@@ -1,527 +1,289 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crypto Signal Dashboard</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #090e18; --panel: #111a2a; --panel2: #0d1523;
-      --line: #233149; --text: #e8eef8; --muted: #91a0b8;
-      --green: #25d695; --red: #ff647c; --yellow: #f5c65d; --blue: #70a7ff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; padding: 32px 20px;
-      background: radial-gradient(ellipse at top, #14213a 0%, var(--bg) 55%);
-      color: var(--text); font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
-    }
-    .wrap { width: min(1240px, 100%); margin: 0 auto; }
-    header { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-bottom:24px; }
-    .eyebrow { color:var(--blue); text-transform:uppercase; letter-spacing:.14em; font-size:11px; font-weight:800; }
-    h1 { margin:5px 0 6px; font-size:clamp(25px,4vw,34px); letter-spacing:-.04em; }
-    .subtitle { margin:0; color:var(--muted); }
-    .status { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; padding-top:8px; white-space:nowrap; }
-    .dot { width:8px;height:8px;border-radius:50%;background:var(--yellow); box-shadow:0 0 12px currentColor; }
-    .toolbar, .panel { background:rgba(17,26,42,.92); border:1px solid var(--line); border-radius:16px; }
-    .toolbar { padding:18px; display:flex; gap:14px; align-items:end; flex-wrap:wrap; margin-bottom:18px; }
-    .field { flex:1 1 280px; min-width:220px; }
-    label { display:block; color:var(--muted); font-size:12px; font-weight:700; margin:0 0 7px; }
-    input {
-      width:100%; background:var(--panel2); color:var(--text); border:1px solid #2a3a55;
-      border-radius:9px; padding:12px 13px; outline:none; font:inherit;
-    }
-    input:focus { border-color:var(--blue); box-shadow:0 0 0 3px #70a7ff20; }
-    button {
-      border:0; border-radius:9px; padding:12px 18px; color:#07111e; font:700 13px inherit;
-      font-weight:800; background:linear-gradient(135deg,#8bb9ff,#5c91ed); cursor:pointer;
-      min-height:43px; transition:transform .15s,opacity .15s;
-    }
-    button:hover { transform:translateY(-1px); } button:disabled { opacity:.55;cursor:wait;transform:none; }
-    .btn-row { display:flex; gap:8px; flex-wrap:wrap; }
-    .btn-sm {
-      padding:7px 11px; min-height:32px; font-size:11.5px; border-radius:7px;
-      display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
-    }
-    .btn-ai { background:linear-gradient(135deg,#a78bfa,#70a7ff); color:#07111e; }
-    .btn-chart { background:#182438; color:var(--text); border:1px solid #2a3c58; }
-    .hint { color:var(--muted); font-size:11px; margin:7px 0 0; }
-    .panel { overflow:hidden; }
-    .panel-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:17px 20px; border-bottom:1px solid var(--line); }
-    .panel-head h2 { font-size:15px; margin:0; }
-    .tag { color:var(--muted); font-size:11px; border:1px solid var(--line); padding:5px 9px; border-radius:30px; }
-    .table-scroll { overflow-x:auto; }
-    table { border-collapse:collapse; width:100%; min-width:960px; }
-    th { text-align:left; color:#9eacc2; font-size:11px; text-transform:uppercase; letter-spacing:.08em; padding:14px 16px; background:#0d1626; white-space:nowrap; }
-    td { padding:16px; border-top:1px solid #202d42; white-space:nowrap; vertical-align:top; }
-    tbody tr.data-row:hover { background:#17243a80; }
-    .coin { display:flex; align-items:center; gap:11px; }
-    .coin-icon { width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#1c2b43;color:#a9c8ff;font-size:11px;font-weight:900;flex-shrink:0; }
-    .coin-name { font-weight:800; } .coin-symbol { color:var(--muted);font-size:11px;margin-top:2px; }
-    .price { font-weight:750; font-variant-numeric:tabular-nums; }
-    .positive { color:var(--green); } .negative { color:var(--red); }
-    .rsi { font-variant-numeric:tabular-nums; font-weight:750; }
-    .signal { display:inline-flex; align-items:center; gap:6px; border-radius:7px; padding:5px 9px; font-size:11px; font-weight:900; letter-spacing:.04em; }
-    .buy { color:var(--green); background:#25d69518; border:1px solid #25d69545; }
-    .sell { color:var(--red); background:#ff647c18; border:1px solid #ff647c45; }
-    .hold { color:var(--yellow); background:#f5c65d18; border:1px solid #f5c65d45; }
-    .explain { color:#aab7ca; font-size:12px; white-space:normal; min-width:250px; max-width:340px; }
-    .ai-note {
-      margin-top:9px; padding:9px 11px; border-radius:8px;
-      background:#152036; border:1px solid #2e4268; color:#dce7f9;
-      font-size:11.5px; line-height:1.45;
-    }
-    .ai-note.ai-err { border-color:#ff647c60; color:#ff91a1; }
-    .ai-note strong { color:#a9c8ff; }
-    .chart-row { display:none; background:#0b1220; }
-    .chart-row.open { display:table-row; }
-    .chart-row td { padding:12px 16px; border-top:1px solid #1b273b; }
-    .tv-wrap { height:250px; width:100%; border-radius:10px; overflow:hidden; border:1px solid #202d42; }
-    .message { padding:18px 20px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); }
-    .error { color:#ff91a1; }
-    .footer { display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:11px;padding:14px 3px; }
-    a { color:#9fc1ff; text-decoration:none; } a:hover{text-decoration:underline;}
-    @media(max-width:650px){body{padding:22px 12px}header{display:block}.status{padding-top:12px}.toolbar{padding:14px}.panel-head{padding:14px}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto RSI & MA Signal Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel2:#172033;--line:#263248;--muted:#91a0b8;--text:#e8eef8;--green:#20c77a;--red:#ff5d6c;--yellow:#f4bd50;--blue:#6ea8fe}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#14213a 0,#090d16 48%);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.wrap{max-width:1500px;margin:auto;padding:28px 22px 50px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:20px}.eyebrow{color:var(--blue);font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase}.title{font-size:clamp(25px,4vw,36px);font-weight:800;letter-spacing:-1px;margin:5px 0}.sub{color:var(--muted);max-width:780px}.pill{border:1px solid #29405f;background:#14243b;color:#b9d4ff;padding:7px 11px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+.panel{background:linear-gradient(180deg,rgba(21,31,49,.96),rgba(15,23,38,.96));border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 50px #0003}
+.controls{padding:17px;display:grid;grid-template-columns:minmax(240px,1fr) auto auto;gap:12px;align-items:end}.field label{display:block;color:#aebbd0;font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;margin:0 0 7px}.field input{width:100%;background:#0b1220;color:var(--text);border:1px solid #33415a;border-radius:9px;padding:12px 13px;outline:none}.field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #6ea8fe22}.btn{border:0;border-radius:9px;padding:12px 17px;font-weight:800;cursor:pointer;transition:.15s}.btn.primary{background:linear-gradient(135deg,#4f91ff,#3475df);color:white}.btn.secondary{background:#202d43;color:#d7e3f5;border:1px solid #35445d}.btn:disabled{opacity:.55;cursor:wait}.btn:hover:not(:disabled){filter:brightness(1.1);transform:translateY(-1px)}
+.statusline{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:13px 17px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}.dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:var(--yellow);margin-right:6px}.status{color:#d8e4f5}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:15px 0}.stat{padding:15px 17px}.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px}.stat .v{font-size:24px;font-weight:800;margin-top:5px}.stat .hint{font-size:11px;color:var(--muted);margin-top:2px}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:15px 17px;border-bottom:1px solid var(--line)}.toolbar h2{font-size:15px;margin:0}.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filters input,.filters select{background:#0b1220;color:var(--text);border:1px solid #33415a;border-radius:8px;padding:9px 10px;outline:none}.tablewrap{overflow:auto;max-height:68vh}table{width:100%;border-collapse:separate;border-spacing:0;min-width:850px}thead th{position:sticky;top:0;z-index:2;background:#151f31;color:#9eacc2;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.8px;padding:13px 14px;border-bottom:1px solid #344158}tbody td{padding:12px 14px;border-bottom:1px solid #202c40;white-space:nowrap;font-variant-numeric:tabular-nums}tbody tr:hover{background:#1a2940}tbody tr:last-child td{border-bottom:0}.coin{font-weight:800}.coin small{display:block;color:var(--muted);font-weight:500;font-size:10px;margin-top:2px}.price{font-weight:700}.positive{color:var(--green)}.negative{color:var(--red)}.neutral{color:var(--muted)}.badge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 9px;font-size:10px;font-weight:900;letter-spacing:.5px}.buy{background:#123e30;color:#5de2a4}.sell{background:#481f2a;color:#ff8791}.hold{background:#3d341d;color:#ffd477}.na{background:#293348;color:#a9b6ca}.explain{color:#aab8cd;white-space:normal;min-width:250px;max-width:390px;font-size:12px}.empty{padding:40px;text-align:center;color:var(--muted)}.foot{margin-top:14px;color:#8291a8;font-size:11px;line-height:1.6}.progress{height:5px;background:#263248;border-radius:10px;overflow:hidden;flex:1;min-width:120px}.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#4e8fff,#20c77a);transition:width .2s}.keynote{font-size:11px;color:#9eacc2;margin-top:8px}.hidden{display:none!important}
+@media(max-width:800px){.top{display:block}.pill{display:inline-block;margin-top:10px}.controls{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.toolbar{align-items:flex-start;flex-direction:column}.wrap{padding:18px 12px 35px}}
+</style>
 </head>
 <body>
-  <main class="wrap">
-    <header>
-      <div>
-        <div class="eyebrow">Market intelligence · Spot market</div>
-        <h1>Crypto Signal Dashboard</h1>
-        <p class="subtitle">Daily technical signals, AI commentary, and live charts for five major USDT pairs.</p>
-      </div>
-      <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">Waiting for API key</span></div>
-    </header>
+<div class="wrap">
+  <header class="top">
+    <div><div class="eyebrow">Market intelligence · daily indicators</div><h1 class="title">Crypto Signal Dashboard</h1><div class="sub">30-day daily price history · 14-day RSI · 7/21-day moving-average crossovers · CoinGecko Demo API</div></div>
+    <div class="pill">LOCAL BROWSER DASHBOARD</div>
+  </header>
 
-    <section class="toolbar" aria-label="Dashboard controls">
-      <div class="field">
-        <label for="apiKey">CoinGecko Demo API key</label>
-        <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your CoinGecko Demo API key" />
-        <p class="hint">Saved in localStorage. Use the Demo API key, not a Pro key.</p>
-      </div>
-      <div class="field">
-        <label for="geminiKey">Google Gemini API key</label>
-        <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your Gemini API key (AIza...)" />
-        <p class="hint">Saved in localStorage. Powers per-coin gemini-2.5-flash analysis.</p>
-      </div>
-      <button id="refreshBtn" type="button">↻ &nbsp;Refresh Data</button>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Technical overview</h2>
-        <span class="tag">30-day history · USD pricing</span>
-      </div>
-      <div class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Coin Pair</th><th>Current Price</th><th>24h Change %</th>
-              <th>14-Day RSI</th><th>Signal</th><th>Explanation &amp; AI Analysis</th><th>Actions</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody">
-            <tr><td colspan="7" style="text-align:center;color:#91a0b8;padding:38px">Enter your CoinGecko Demo API key and select Refresh Data.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="message" id="message">Signals use daily closing prices. This dashboard provides technical indicators, not financial advice.</div>
-    </section>
-
-    <div class="footer">
-      <span id="updatedAt">Last updated: —</span>
-      <span>Market data by <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a> · Charts by TradingView</span>
+  <section class="panel">
+    <div class="controls">
+      <div class="field"><label for="apiKey">CoinGecko Demo API key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Paste your Demo API key here"></div>
+      <button class="btn secondary" id="saveKey">Save API Key</button>
+      <button class="btn primary" id="refresh">↻ Refresh Data</button>
     </div>
-  </main>
+    <div class="statusline">
+      <span><i class="dot" id="statusDot"></i><span class="status" id="statusText">Enter your API key and refresh to load market data.</span></span>
+      <div class="progress"><span id="progressBar"></span></div>
+      <span id="progressText">0 / 0</span>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="panel stat"><div class="k">Pairs requested</div><div class="v" id="statTotal">100</div><div class="hint">From your watchlist</div></div>
+    <div class="panel stat"><div class="k">BUY signals</div><div class="v positive" id="statBuy">—</div><div class="hint">RSI or bullish MA cross</div></div>
+    <div class="panel stat"><div class="k">SELL signals</div><div class="v negative" id="statSell">—</div><div class="hint">RSI or bearish MA cross</div></div>
+    <div class="panel stat"><div class="k">HOLD / unavailable</div><div class="v" id="statOther">—</div><div class="hint">Neutral or no market data</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <h2>Watchlist signals <span id="rowCount" class="neutral"></span></h2>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search pair…">
+        <select id="signalFilter"><option value="ALL">All signals</option><option value="BUY">BUY</option><option value="SELL">SELL</option><option value="HOLD">HOLD</option><option value="UNAVAILABLE">Unavailable</option></select>
+        <select id="sortBy"><option value="original">Watchlist order</option><option value="change">24h change</option><option value="rsi">RSI (low to high)</option><option value="signal">Signal</option></select>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Coin Pair</th><th>Current Price (USD)</th><th>24h Change</th><th>RSI (14)</th><th>Signal</th><th>Explanation</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="empty">Add your API key, then select Refresh Data.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="foot">
+    <b>Signal rules:</b> BUY when RSI is below 35 or the 7-day MA crosses above the 21-day MA. SELL when RSI is above 65 or the 7-day MA crosses below the 21-day MA. If BUY and SELL conditions occur together, the dashboard reports HOLD (conflicting triggers). Otherwise it reports HOLD.<br>
+    <b>Data notes:</b> The Demo API returns hourly observations for a 30-day chart range; this page converts them to daily closes (last available observation per UTC day). RSI uses Wilder's smoothing. The 7/21-day crossover compares the latest completed daily close with the prior daily close. Data availability, ticker ambiguity, and API limits can cause individual rows to be unavailable.<br>
+    <b>API key privacy:</b> The key is saved in this browser's localStorage and sent to CoinGecko in the recommended request header. Do not use this client-only page on a shared/public computer. For a public deployment, keep the key on a backend proxy instead.
+  </div>
+</div>
 
 <script>
-(() => {
-  "use strict";
+"use strict";
+const API_BASE = "https://api.coingecko.com/api/v3";
+const CACHE_PREFIX = "cg_signal_cache_v1_";
+const KEY_STORAGE = "cg_demo_api_key";
+const LIST_CACHE = "cg_coin_list_cache_v1";
+const CACHE_TTL = 6 * 60 * 60 * 1000;
+const LIST_TTL = 24 * 60 * 60 * 1000;
+const symbols = `ADA APE APR APT ARB ARPA AVAX AXS BAND BLESS BNB BNT BTC BTW CAKE CHZ CKB CRV DOGE DOT DRAM DYDX EGLD ETC ETH FARTCOIN FIL GOOGL HBAR HYPE ILV IMX INJ JASMY JUP KAS LPT LTC NMR NVDA OGN ONT OP O PENGU PIXEL POL PONS QNT RENDER RUNE SEI SKHYNIX SNX SOL STRK TIA TRIA TRX UAI UMA WIF W XAG XAU XRP XTZ XVS ZK UNITREE SQQQ SUI KOMA AAVE ENS TAO VIRTUAL KAVA SYN ASTER EWY ETHFI ALGO FET THETA LISTA ZEC XLM MMT LDO IOTA SAND MOODENG BIGTIME MANTA ORDI ZRO CRYPTOMCAP`.trim().split(/\s+/);
+const pairs = symbols.map((s,i)=>({symbol:s, pair:s+"/USDT", index:i}));
+const $ = id => document.getElementById(id);
+let results = [];
+let busy = false;
 
-  const API_BASE = "https://api.coingecko.com/api/v3";
-  const COINS = [
-    { id: "bitcoin", pair: "BTC/USDT", symbol: "BTC", name: "Bitcoin", tvSymbol: "BINANCE:BTCUSDT" },
-    { id: "ethereum", pair: "ETH/USDT", symbol: "ETH", name: "Ethereum", tvSymbol: "BINANCE:ETHUSDT" },
-    { id: "solana", pair: "SOL/USDT", symbol: "SOL", name: "Solana", tvSymbol: "BINANCE:SOLUSDT" },
-    { id: "ripple", pair: "XRP/USDT", symbol: "XRP", name: "XRP", tvSymbol: "BINANCE:XRPUSDT" },
-    { id: "cardano", pair: "ADA/USDT", symbol: "ADA", name: "Cardano", tvSymbol: "BINANCE:ADAUSDT" }
-  ];
+$("statTotal").textContent = pairs.length;
+$("apiKey").value = localStorage.getItem(KEY_STORAGE) || "";
 
-  const keyInput = document.getElementById("apiKey");
-  const geminiInput = document.getElementById("geminiKey");
-  const refreshBtn = document.getElementById("refreshBtn");
-  const tableBody = document.getElementById("tableBody");
-  const message = document.getElementById("message");
-  const statusText = document.getElementById("statusText");
-  const statusDot = document.getElementById("statusDot");
-  const updatedAt = document.getElementById("updatedAt");
-
-  const latestRowsById = new Map();
-
-  keyInput.value = localStorage.getItem("coingecko_demo_api_key") || "";
-  geminiInput.value = localStorage.getItem("gemini_api_key") || "";
-
-  function setStatus(text, color) {
-    statusText.textContent = text;
-    statusDot.style.background = color;
-    statusDot.style.color = color;
+function setStatus(message, type="idle") {
+  $("statusText").textContent = message;
+  $("statusDot").style.background = type==="ok" ? "var(--green)" : type==="error" ? "var(--red)" : type==="work" ? "var(--blue)" : "var(--yellow)";
+}
+function setProgress(done,total) {
+  $("progressText").textContent = `${done} / ${total}`;
+  $("progressBar").style.width = total ? `${done/total*100}%` : "0%";
+}
+function cacheGet(key, ttl) {
+  try { const x=JSON.parse(localStorage.getItem(CACHE_PREFIX+key)||"null"); if(x && Date.now()-x.time<ttl) return x.data; } catch(e) {}
+  return null;
+}
+function cacheSet(key,data) {
+  try { localStorage.setItem(CACHE_PREFIX+key,JSON.stringify({time:Date.now(),data})); } catch(e) {}
+}
+async function api(path, key) {
+  const response = await fetch(API_BASE+path,{headers:{"accept":"application/json","x-cg-demo-api-key":key}});
+  if(!response.ok) {
+    let detail="";
+    try { const j=await response.json(); detail=j.error || j.status?.error_message || ""; } catch(e) {}
+    const err=new Error(`HTTP ${response.status}${detail?": "+detail:""}`);
+    err.status=response.status; throw err;
   }
-
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function money(value) {
-    if (!Number.isFinite(value)) return "—";
-    return new Intl.NumberFormat("en-US", {
-      style: "currency", currency: "USD",
-      minimumFractionDigits: value < 1 ? 4 : 2,
-      maximumFractionDigits: value < 1 ? 6 : 2
-    }).format(value);
-  }
-
-  function percent(value) {
-    if (!Number.isFinite(value)) return "—";
-    return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-  }
-
-  function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  // Wilder's smoothed RSI, calculated from daily closing prices.
-  function calculateRSI(prices, period = 14) {
-    if (prices.length < period + 1) return null;
-    let gains = 0, losses = 0;
-    for (let i = 1; i <= period; i++) {
-      const change = prices[i] - prices[i - 1];
-      if (change > 0) gains += change;
-      else losses -= change;
-    }
-    let avgGain = gains / period;
-    let avgLoss = losses / period;
-    for (let i = period + 1; i < prices.length; i++) {
-      const change = prices[i] - prices[i - 1];
-      avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;
-      avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;
-    }
-    if (avgLoss === 0) return avgGain === 0 ? 50 : 100;
-    const rs = avgGain / avgLoss;
-    return 100 - (100 / (1 + rs));
-  }
-
-  function average(values) {
-    return values.reduce((sum, value) => sum + value, 0) / values.length;
-  }
-
-  function analyzeMAs(prices) {
-    if (prices.length < 22) return { crossover: "none", sma7: null, sma21: null };
-    const current7 = average(prices.slice(-7));
-    const current21 = average(prices.slice(-21));
-    const previous7 = average(prices.slice(-8, -1));
-    const previous21 = average(prices.slice(-22, -1));
-    let crossover = "none";
-    if (previous7 <= previous21 && current7 > current21) crossover = "bullish";
-    else if (previous7 >= previous21 && current7 < current21) crossover = "bearish";
-    return { crossover, sma7: current7, sma21: current21 };
-  }
-
-  function makeSignal(rsi, crossover) {
-    if (rsi !== null && rsi < 35) {
-      return { type: "BUY", reason: `RSI ${rsi.toFixed(1)} is below 35 (oversold threshold).` };
-    }
-    if (rsi !== null && rsi > 65) {
-      return { type: "SELL", reason: `RSI ${rsi.toFixed(1)} is above 65 (overbought threshold).` };
-    }
-    if (crossover === "bullish") {
-      return { type: "BUY", reason: "7-day SMA crossed above the 21-day SMA (bullish crossover)." };
-    }
-    if (crossover === "bearish") {
-      return { type: "SELL", reason: "7-day SMA crossed below the 21-day SMA (bearish crossover)." };
-    }
-    return { type: "HOLD", reason: "No RSI threshold or fresh 7-day / 21-day SMA crossover." };
-  }
-
-  async function apiGet(path, apiKey) {
-    const separator = path.includes("?") ? "&" : "?";
-    const url = `${API_BASE}${path}${separator}x_cg_demo_api_key=${encodeURIComponent(apiKey)}`;
-    const response = await fetch(url, {
-      headers: { "accept": "application/json" }
+  return response.json();
+}
+async function getCoinList(key) {
+  try {
+    const cached=JSON.parse(localStorage.getItem(LIST_CACHE)||"null");
+    if(cached && Date.now()-cached.time<LIST_TTL) return cached.data;
+  } catch(e) {}
+  const list=await api("/coins/list?include_platform=false",key);
+  try { localStorage.setItem(LIST_CACHE,JSON.stringify({time:Date.now(),data:list})); } catch(e) {}
+  return list;
+}
+function resolveIds(list) {
+  const map=new Map();
+  for(const p of pairs) {
+    const candidates=list.filter(c=>(c.symbol||"").toLowerCase()===p.symbol.toLowerCase());
+    if(!candidates.length) { map.set(p.symbol,null); continue; }
+    // Prefer a coin whose name or id resembles its ticker; otherwise use the first CoinGecko list match.
+    candidates.sort((a,b)=>{
+      const score=c=>{
+        const id=(c.id||"").toLowerCase(), name=(c.name||"").toLowerCase(), sym=p.symbol.toLowerCase();
+        return (id===sym?5:0)+(id.startsWith(sym+"-")?3:0)+(name===sym?4:0)+(name.startsWith(sym+" ")?2:0);
+      };
+      return score(b)-score(a);
     });
-    if (!response.ok) {
-      let detail = "";
+    map.set(p.symbol,candidates[0].id);
+  }
+  return map;
+}
+function dailyCloses(prices) {
+  const byDay=new Map();
+  for(const point of prices||[]) {
+    if(!Array.isArray(point)||point.length<2) continue;
+    const day=new Date(point[0]).toISOString().slice(0,10);
+    byDay.set(day,Number(point[1]));
+  }
+  return [...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]);
+}
+function sma(values, period, endExclusive=values.length) {
+  if(endExclusive<period) return null;
+  const part=values.slice(endExclusive-period,endExclusive);
+  return part.reduce((a,b)=>a+b,0)/period;
+}
+function rsiWilder(values, period=14) {
+  if(values.length<period+1) return null;
+  let gains=0,losses=0;
+  for(let i=1;i<=period;i++){const d=values[i]-values[i-1];if(d>0)gains+=d;else losses-=d;}
+  let avgGain=gains/period, avgLoss=losses/period;
+  for(let i=period+1;i<values.length;i++){
+    const d=values[i]-values[i-1];
+    avgGain=(avgGain*(period-1)+Math.max(d,0))/period;
+    avgLoss=(avgLoss*(period-1)+Math.max(-d,0))/period;
+  }
+  if(avgLoss===0) return avgGain===0?50:100;
+  return 100-(100/(1+avgGain/avgLoss));
+}
+function analyze(closes) {
+  if(closes.length<22) throw new Error(`Only ${closes.length} daily closes; 22 are needed for RSI/MA calculations.`);
+  const n=closes.length, last=closes[n-1], prev7=sma(closes,7,n-1), prev21=sma(closes,21,n-1), now7=sma(closes,7,n), now21=sma(closes,21,n);
+  const rsi=rsiWilder(closes,14);
+  const crossUp=prev7!==null && prev21!==null && prev7<=prev21 && now7>now21;
+  const crossDown=prev7!==null && prev21!==null && prev7>=prev21 && now7<now21;
+  const buyRsi=rsi!==null && rsi<35, sellRsi=rsi!==null && rsi>65;
+  const buy=buyRsi||crossUp, sell=sellRsi||crossDown;
+  let signal="HOLD", explanation=[];
+  if(buy&&sell){signal="HOLD";explanation.push("Conflicting BUY and SELL triggers; wait for confirmation.");}
+  else if(buy){signal="BUY";if(buyRsi)explanation.push(`RSI ${rsi.toFixed(1)} is below 35`);if(crossUp)explanation.push("7-day MA crossed above 21-day MA");}
+  else if(sell){signal="SELL";if(sellRsi)explanation.push(`RSI ${rsi.toFixed(1)} is above 65`);if(crossDown)explanation.push("7-day MA crossed below 21-day MA");}
+  else {explanation.push(`RSI ${rsi.toFixed(1)} is between 35 and 65`);explanation.push("No fresh 7/21-day MA crossover");}
+  return {lastDaily:last,rsi,ma7:now7,ma21:now21,crossUp,crossDown,signal,explanation:explanation.join("; ")};
+}
+function fmtPrice(n) {
+  if(!Number.isFinite(n))return "—";
+  if(n>=1000)return "$"+n.toLocaleString("en-US",{maximumFractionDigits:2});
+  if(n>=1)return "$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:4});
+  return "$"+n.toLocaleString("en-US",{minimumFractionDigits:4,maximumFractionDigits:8});
+}
+function render() {
+  const q=$("search").value.trim().toLowerCase(), filter=$("signalFilter").value, sort=$("sortBy").value;
+  let list=results.filter(r=>(!q||r.pair.toLowerCase().includes(q))&&(filter==="ALL"||(filter==="UNAVAILABLE"?!r.available:r.signal===filter)));
+  if(sort==="change")list.sort((a,b)=>(b.change??-Infinity)-(a.change??-Infinity));
+  if(sort==="rsi")list.sort((a,b)=>(a.rsi??Infinity)-(b.rsi??Infinity));
+  if(sort==="signal")list.sort((a,b)=>({BUY:0,SELL:1,HOLD:2,UNAVAILABLE:3}[a.signal]??4)-({BUY:0,SELL:1,HOLD:2,UNAVAILABLE:3}[b.signal]??4));
+  $("rowCount").textContent=`(${list.length} shown)`;
+  if(!list.length){$("rows").innerHTML='<tr><td colspan="6" class="empty">No pairs match the selected filters.</td></tr>';return;}
+  $("rows").innerHTML=list.map(r=>{
+    const changeClass=r.change>0?"positive":r.change<0?"negative":"neutral";
+    const badge=r.signal==="BUY"?"buy":r.signal==="SELL"?"sell":r.available?"hold":"na";
+    return `<tr>
+      <td class="coin">${r.pair}<small>${r.name|| (r.available?"CoinGecko asset":"Not found on CoinGecko")}</small></td>
+      <td class="price">${fmtPrice(r.price)}</td>
+      <td class="${changeClass}">${Number.isFinite(r.change)?(r.change>0?"+":"")+r.change.toFixed(2)+"%":"—"}</td>
+      <td>${Number.isFinite(r.rsi)?r.rsi.toFixed(1):"—"}</td>
+      <td><span class="badge ${badge}">${r.signal}</span></td>
+      <td class="explain">${r.explanation||r.error||"No data available for this asset."}</td>
+    </tr>`;
+  }).join("");
+  const buy=results.filter(r=>r.signal==="BUY").length,sell=results.filter(r=>r.signal==="SELL").length,other=results.length-buy-sell;
+  $("statBuy").textContent=buy;$("statSell").textContent=sell;$("statOther").textContent=other;
+}
+function unavailable(p, reason) {
+  return {pair:p.pair,symbol:p.symbol,index:p.index,available:false,signal:"UNAVAILABLE",error:reason||"No matching CoinGecko asset or market history."};
+}
+function sleep(ms){return new Promise(resolve=>setTimeout(resolve,ms));}
+
+async function refresh() {
+  if(busy)return;
+  const key=$("apiKey").value.trim();
+  if(!key){setStatus("Please paste your CoinGecko Demo API key first.","error");$("apiKey").focus();return;}
+  busy=true;$("refresh").disabled=true;$("saveKey").disabled=true;
+  localStorage.setItem(KEY_STORAGE,key);
+  setStatus("Loading CoinGecko coin list…","work");setProgress(0,pairs.length);
+  results=pairs.map(unavailable);render();
+  try {
+    const coinList=await getCoinList(key);
+    const idMap=resolveIds(coinList);
+    const mapped=pairs.filter(p=>idMap.get(p.symbol));
+    const ids=[...new Set(mapped.map(p=>idMap.get(p.symbol)))];
+    setStatus(`Resolved ${mapped.length} of ${pairs.length} symbols. Loading current market data…`,"work");
+
+    // Market data is batched in groups of at most 50 IDs.
+    const markets=[];
+    for(let i=0;i<ids.length;i+=50){
+      const chunk=ids.slice(i,i+50);
+      const data=await api(`/coins/markets?vs_currency=usd&ids=${encodeURIComponent(chunk.join(","))}&price_change_percentage=24h`,key);
+      markets.push(...data);
+    }
+    const marketById=new Map(markets.map(m=>[m.id,m]));
+    let done=0;
+    const jobs=mapped.map(p=>async()=>{
+      const id=idMap.get(p.symbol), market=marketById.get(id);
+      if(!market){results[p.index]=unavailable(p,"CoinGecko ID resolved, but no current market listing was returned.");done++;setProgress(done,pairs.length);render();return;}
+      const cacheKey="chart_"+id;
+      let chart=cacheGet(cacheKey,CACHE_TTL);
       try {
-        const data = await response.json();
-        detail = data.error || data.status?.error_message || "";
-      } catch (_) {}
-      throw new Error(`CoinGecko API error ${response.status}${detail ? ": " + detail : ""}`);
-    }
-    return response.json();
-  }
-
-  async function loadCoin(coin, apiKey, marketData) {
-    const history = await apiGet(
-      `/coins/${coin.id}/market_chart?vs_currency=usd&days=30&interval=daily`,
-      apiKey
-    );
-    if (!Array.isArray(history.prices) || history.prices.length < 22) {
-      throw new Error(`Not enough daily price history returned for ${coin.symbol}.`);
-    }
-
-    const byDay = new Map();
-    for (const [timestamp, price] of history.prices) {
-      byDay.set(new Date(timestamp).toISOString().slice(0, 10), Number(price));
-    }
-    const prices = [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]);
-    const rsi = calculateRSI(prices, 14);
-    const maStats = analyzeMAs(prices);
-    const signal = makeSignal(rsi, maStats.crossover);
-    const market = marketData[coin.id];
-
-    if (!market || !Number.isFinite(market.current_price)) {
-      throw new Error(`Current market data unavailable for ${coin.symbol}.`);
-    }
-
-    return {
-      ...coin,
-      currentPrice: market.current_price,
-      change24h: market.price_change_percentage_24h,
-      rsi,
-      sma7: maStats.sma7,
-      sma21: maStats.sma21,
-      crossover: maStats.crossover,
-      signal,
-      historyDays: prices.length
-    };
-  }
-
-  async function analyzeWithAI(coinId, btnEl) {
-    const row = latestRowsById.get(coinId);
-    const slot = document.getElementById(`ai-slot-${coinId}`);
-    if (!row || !slot) return;
-
-    const geminiKey = geminiInput.value.trim();
-    if (!geminiKey) {
-      slot.innerHTML = `<div class="ai-note ai-err">Please paste your Google Gemini API key in the top bar first.</div>`;
-      geminiInput.focus();
-      return;
-    }
-
-    localStorage.setItem("gemini_api_key", geminiKey);
-    btnEl.disabled = true;
-    const origLabel = btnEl.textContent;
-    btnEl.textContent = "Analyzing…";
-    slot.innerHTML = `<div class="ai-note">Requesting technical commentary from Gemini 2.5 Flash…</div>`;
-
-    const prompt = [
-      `Analyze ${row.pair} spot market metrics:`,
-      `- Current Price: ${money(row.currentPrice)}`,
-      `- 24h Change: ${percent(row.change24h)}`,
-      `- 14-Day RSI: ${row.rsi !== null ? row.rsi.toFixed(2) : "N/A"}`,
-      `- 7-Day SMA: ${money(row.sma7)} | 21-Day SMA: ${money(row.sma21)} (Crossover: ${row.crossover})`,
-      `- Indicator Signal: ${row.signal.type} (${row.signal.reason})`,
-      ``,
-      `Respond concisely in plain text with exactly two parts:`,
-      `1) A 2-sentence objective technical summary of momentum and trend.`,
-      `2) A single line starting with "Support / Resistance Watch:" identifying key nearby psychological or technical price zones to watch. Do not give financial advice.`
-    ].join("\n");
-
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
-      });
-
-      const payload = await res.json();
-      if (!res.ok) {
-        throw new Error(payload.error?.message || `Gemini API error ${res.status}`);
+        if(!chart) {
+          chart=await api(`/coins/${encodeURIComponent(id)}/market_chart?vs_currency=usd&days=30`,key);
+          cacheSet(cacheKey,chart);
+        }
+        const closes=dailyCloses(chart.prices);
+        const analysis=analyze(closes);
+        results[p.index]={pair:p.pair,symbol:p.symbol,index:p.index,available:true,id,name:market.name,price:market.current_price,change:market.price_change_percentage_24h,rsi:analysis.rsi,signal:analysis.signal,explanation:analysis.explanation};
+      } catch(err) {
+        results[p.index]={...unavailable(p,err.message),id,name:market.name,price:market.current_price,change:market.price_change_percentage_24h};
       }
-
-      const text = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (!text) throw new Error("Empty response returned by Gemini.");
-
-      const formatted = escapeHtml(text).replace(/\n+/g, "<br>");
-      slot.innerHTML = `<div class="ai-note"><strong>AI Summary:</strong> ${formatted}</div>`;
-    } catch (err) {
-      slot.innerHTML = `<div class="ai-note ai-err">AI Error: ${escapeHtml(err.message || "Request failed")}</div>`;
-    } finally {
-      btnEl.disabled = false;
-      btnEl.textContent = origLabel;
-    }
-  }
-
-  function toggleChart(coinId, tvSymbol, btnEl) {
-    const chartRow = document.getElementById(`chart-row-${coinId}`);
-    const container = document.getElementById(`tv-container-${coinId}`);
-    if (!chartRow || !container) return;
-
-    const isOpen = chartRow.classList.toggle("open");
-    btnEl.textContent = isOpen ? "▾ Hide Chart" : "▸ Chart";
-
-    if (isOpen && !container.dataset.loaded) {
-      container.dataset.loaded = "true";
-      const widgetHost = document.createElement("div");
-      widgetHost.className = "tradingview-widget-container";
-      widgetHost.style.height = "100%";
-      widgetHost.style.width = "100%";
-
-      const widgetDiv = document.createElement("div");
-      widgetDiv.className = "tradingview-widget-container__widget";
-      widgetDiv.style.height = "100%";
-      widgetDiv.style.width = "100%";
-      widgetHost.appendChild(widgetDiv);
-
-      const script = document.createElement("script");
-      script.type = "text/javascript";
-      script.src = "https://s3.tradingview.com/external-embedding/embed-widget-mini-symbol-overview.js";
-      script.async = true;
-      script.text = JSON.stringify({
-        symbol: tvSymbol,
-        width: "100%",
-        height: "100%",
-        locale: "en",
-        dateRange: "1M",
-        colorTheme: "dark",
-        isTransparent: true,
-        autosize: true,
-        largeChartUrl: ""
-      });
-      widgetHost.appendChild(script);
-      container.appendChild(widgetHost);
-    }
-  }
-
-  function render(rows) {
-    tableBody.innerHTML = "";
-    latestRowsById.clear();
-
-    for (const row of rows) {
-      latestRowsById.set(row.id, row);
-
-      const tr = document.createElement("tr");
-      tr.className = "data-row";
-      const changeClass = row.change24h >= 0 ? "positive" : "negative";
-      const signalClass = row.signal.type.toLowerCase();
-
-      const cells = [
-        `<div class="coin"><div class="coin-icon">${row.symbol.slice(0, 1)}</div><div><div class="coin-name">${row.pair}</div><div class="coin-symbol">${row.name}</div></div></div>`,
-        `<span class="price">${money(row.currentPrice)}</span>`,
-        `<span class="${changeClass}">${percent(row.change24h)}</span>`,
-        `<span class="rsi">${row.rsi === null ? "—" : row.rsi.toFixed(2)}</span>`,
-        `<span class="signal ${signalClass}">${row.signal.type}</span>`,
-        `<div class="explain"><div>${row.signal.reason}</div><div id="ai-slot-${row.id}"></div></div>`,
-        `<div class="btn-row">
-          <button type="button" class="btn-sm btn-ai" data-action="ai" data-id="${row.id}">✦ Analyze with AI</button>
-          <button type="button" class="btn-sm btn-chart" data-action="chart" data-id="${row.id}" data-tv="${row.tvSymbol}">▸ Chart</button>
-        </div>`
-      ];
-
-      cells.forEach(html => {
-        const td = document.createElement("td");
-        td.innerHTML = html;
-        tr.appendChild(td);
-      });
-      tableBody.appendChild(tr);
-
-      const chartTr = document.createElement("tr");
-      chartTr.id = `chart-row-${row.id}`;
-      chartTr.className = "chart-row";
-      chartTr.innerHTML = `<td colspan="7"><div class="tv-wrap" id="tv-container-${row.id}"></div></td>`;
-      tableBody.appendChild(chartTr);
-    }
-  }
-
-  tableBody.addEventListener("click", event => {
-    const btn = event.target.closest("button[data-action]");
-    if (!btn) return;
-    const action = btn.dataset.action;
-    const coinId = btn.dataset.id;
-    if (action === "ai") {
-      analyzeWithAI(coinId, btn);
-    } else if (action === "chart") {
-      toggleChart(coinId, btn.dataset.tv, btn);
-    }
-  });
-
-  async function refresh() {
-    const apiKey = keyInput.value.trim();
-    if (!apiKey) {
-      message.textContent = "Please paste your CoinGecko Demo API key before refreshing.";
-      message.className = "message error";
-      keyInput.focus();
-      return;
-    }
-
-    localStorage.setItem("coingecko_demo_api_key", apiKey);
-    if (geminiInput.value.trim()) {
-      localStorage.setItem("gemini_api_key", geminiInput.value.trim());
-    }
-
-    refreshBtn.disabled = true;
-    refreshBtn.textContent = "Loading…";
-    setStatus("Fetching market data", "#f5c65d");
-    message.className = "message";
-    message.textContent = "Fetching current market prices and 30 days of daily history…";
-    tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#91a0b8;padding:38px">Loading market data…</td></tr>`;
-
-    try {
-      const marketData = await apiGet(
-        `/coins/markets?vs_currency=usd&ids=${COINS.map(c => c.id).join(",")}&price_change_percentage=24h`,
-        apiKey
-      );
-      const marketMap = Object.fromEntries(marketData.map(item => [item.id, item]));
-
-      const results = [];
-      for (let i = 0; i < COINS.length; i++) {
-        const coin = COINS[i];
-        message.textContent = `Fetching 30-day history for ${coin.pair} (${i + 1}/${COINS.length})…`;
-        results.push(await loadCoin(coin, apiKey, marketMap));
-        if (i < COINS.length - 1) await sleep(350);
+      done++;setProgress(done,pairs.length);render();
+    });
+    // Three workers with a shared request-start throttle to stay below the Demo rate limit.
+    let nextStart=0;
+    async function worker(queue){
+      while(queue.length){
+        const job=queue.shift();
+        const wait=Math.max(0,nextStart-Date.now());
+        if(wait)await sleep(wait);
+        nextStart=Date.now()+700;
+        await job();
       }
-
-      render(results);
-      const now = new Date();
-      updatedAt.textContent = `Last updated: ${now.toLocaleString()}`;
-      message.textContent = "Signals calculated from daily USD prices. Moving averages are simple moving averages (SMA); RSI uses Wilder's smoothing.";
-      setStatus("Live data loaded", "#25d695");
-    } catch (error) {
-      tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#ff91a1;padding:30px">Unable to load dashboard data. Check the error message below.</td></tr>`;
-      message.textContent = error.message || "An unexpected error occurred.";
-      message.className = "message error";
-      setStatus("Data unavailable", "#ff647c");
-    } finally {
-      refreshBtn.disabled = false;
-      refreshBtn.textContent = "↻  Refresh Data";
     }
+    const queue=jobs.slice();
+    await Promise.all([worker(queue),worker(queue),worker(queue)]);
+    // Keep symbols with no CoinGecko match explicitly unavailable.
+    for(const p of pairs)if(!idMap.get(p.symbol))results[p.index]=unavailable(p,"Ticker not found in CoinGecko /coins/list. It may be an equity, commodity, ETF, unsupported token, or differently named asset.");
+    render();
+    const good=results.filter(r=>r.available).length;
+    setStatus(`Finished. ${good} pairs loaded; ${pairs.length-good} unavailable or missing history. Cached chart data is reused for 6 hours.`,"ok");
+  } catch(err) {
+    setStatus(`Could not load data: ${err.message}. Check the API key, network, and Demo API access.`,"error");
+  } finally {
+    busy=false;$("refresh").disabled=false;$("saveKey").disabled=false;
   }
-
-  refreshBtn.addEventListener("click", refresh);
-  keyInput.addEventListener("keydown", event => {
-    if (event.key === "Enter") refresh();
-  });
-  keyInput.addEventListener("change", () => {
-    localStorage.setItem("coingecko_demo_api_key", keyInput.value.trim());
-  });
-  geminiInput.addEventListener("change", () => {
-    localStorage.setItem("gemini_api_key", geminiInput.value.trim());
-  });
-
-  if (keyInput.value.trim()) {
-    setStatus("API key loaded", "#70a7ff");
-    message.textContent = "Saved API key found. Select Refresh Data to load the latest market information.";
-  }
-})();
+}
+$("saveKey").addEventListener("click",()=>{
+  const key=$("apiKey").value.trim();
+  if(!key){setStatus("Enter an API key before saving.","error");return;}
+  localStorage.setItem(KEY_STORAGE,key);setStatus("API key saved in this browser's localStorage.","ok");
+});
+$("refresh").addEventListener("click",refresh);
+$("search").addEventListener("input",render);
+$("signalFilter").addEventListener("change",render);
+$("sortBy").addEventListener("change",render);
 </script>
 </body>
 </html>
